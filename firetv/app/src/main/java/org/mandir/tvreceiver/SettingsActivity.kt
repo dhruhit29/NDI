@@ -13,15 +13,19 @@ import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.RadioButton
 import android.widget.TextView
 import android.widget.Toast
 import java.net.Inet4Address
 
-/** Simple remote-friendly settings screen: stream address and auto-open options. */
+/** Simple remote-friendly settings screen: NDI or RTSP, source/address and auto-open options. */
 class SettingsActivity : Activity() {
 
     private lateinit var prefs: Prefs
     private lateinit var urlInput: EditText
+    private lateinit var ndiSourceInput: EditText
+    private lateinit var modeNdi: RadioButton
+    private lateinit var modeRtsp: RadioButton
     private lateinit var bootCheck: CheckBox
     private lateinit var wakeCheck: CheckBox
 
@@ -31,10 +35,16 @@ class SettingsActivity : Activity() {
         setContentView(R.layout.activity_settings)
 
         urlInput = findViewById(R.id.url_input)
+        ndiSourceInput = findViewById(R.id.ndi_source_input)
+        modeNdi = findViewById(R.id.mode_ndi)
+        modeRtsp = findViewById(R.id.mode_rtsp)
         bootCheck = findViewById(R.id.boot_check)
         wakeCheck = findViewById(R.id.wake_check)
 
         urlInput.setText(prefs.streamUrl)
+        ndiSourceInput.setText(prefs.ndiSource)
+        if (prefs.useNdi) modeNdi.isChecked = true else modeRtsp.isChecked = true
+        (if (prefs.useNdi) modeNdi else modeRtsp).requestFocus()
         bootCheck.isChecked = prefs.startOnBoot
         wakeCheck.isChecked = prefs.reopenOnWake
 
@@ -64,15 +74,20 @@ class SettingsActivity : Activity() {
             permissionStatus(),
             prefs.lastMode.ifEmpty { getString(R.string.not_yet) },
             prefs.lastRtspError.ifEmpty { getString(R.string.none) },
+            ndiVersion(),
         )
     }
 
     private fun save() {
+        val useNdi = modeNdi.isChecked
         val url = StreamUrl.normalize(urlInput.text.toString())
-        if (url.isEmpty()) {
+        if (!useNdi && url.isEmpty()) {
             urlInput.error = getString(R.string.error_empty_url)
+            urlInput.requestFocus()
             return
         }
+        prefs.receiveMode = if (useNdi) Prefs.MODE_NDI else Prefs.MODE_RTSP
+        prefs.ndiSource = ndiSourceInput.text.toString().trim().ifEmpty { Prefs.DEFAULT_NDI_SOURCE }
         prefs.streamUrl = url
         prefs.startOnBoot = bootCheck.isChecked
         prefs.reopenOnWake = wakeCheck.isChecked
@@ -109,6 +124,12 @@ class SettingsActivity : Activity() {
         Build.VERSION.SDK_INT < Build.VERSION_CODES.Q -> getString(R.string.perm_not_needed)
         Launcher.canStartFromBackground(this) -> getString(R.string.perm_granted)
         else -> getString(R.string.perm_missing)
+    }
+
+    private fun ndiVersion(): String = try {
+        if (NdiReceiver.init(this)) NdiReceiver.version() else getString(R.string.unknown)
+    } catch (e: Throwable) {
+        getString(R.string.unknown)
     }
 
     private fun versionName(): String = try {

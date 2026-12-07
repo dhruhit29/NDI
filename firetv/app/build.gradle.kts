@@ -7,17 +7,38 @@ plugins {
 
 val media3Version = "1.11.1"
 
+// ABIs we have the NDI runtime for (downloaded by scripts/fetch-ndi-sdk.sh).
+val ndiAbis = listOf("arm64-v8a", "armeabi-v7a").filter { file("src/main/jniLibs/$it/libndi.so").exists() }
+if (ndiAbis.isEmpty()) {
+    throw GradleException("NDI SDK missing: run firetv/scripts/fetch-ndi-sdk.sh first")
+}
+
 android {
     namespace = "org.mandir.tvreceiver"
     compileSdk = 36
 
     defaultConfig {
         applicationId = "org.mandir.tvreceiver"
-        // Fire OS 6 (Android 7.1) and newer. Media3 needs API 23+.
-        minSdk = 23
+        // Android 8.0+ (Fire OS 7 and newer): AAudio for NDI sound.
+        minSdk = 26
         targetSdk = 34
-        versionCode = 11
-        versionName = "1.1.0"
+        versionCode = 12
+        versionName = "1.2.0"
+        ndk {
+            abiFilters += ndiAbis
+        }
+        externalNativeBuild {
+            cmake {
+                arguments += "-DANDROID_STL=c++_shared"
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 
     signingConfigs {

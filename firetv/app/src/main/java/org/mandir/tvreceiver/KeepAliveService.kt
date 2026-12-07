@@ -89,7 +89,7 @@ class KeepAliveService : Service() {
         fun sync(context: Context) {
             val prefs = Prefs(context)
             val intent = Intent(context, KeepAliveService::class.java)
-            if (prefs.reopenOnWake && prefs.streamUrl.isNotBlank()) {
+            if (prefs.reopenOnWake && prefs.isConfigured) {
                 try {
                     if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
                 } catch (e: Exception) {

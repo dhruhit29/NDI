@@ -18,7 +18,7 @@ object Launcher {
         Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || Settings.canDrawOverlays(context)
 
     fun openPlayer(context: Context) {
-        if (Prefs(context).streamUrl.isBlank()) return
+        if (!Prefs(context).isConfigured) return
         if (!canStartFromBackground(context)) {
             Log.w(TAG, "Cannot open player from background: overlay permission not granted")
             return

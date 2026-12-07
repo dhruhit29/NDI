@@ -12,15 +12,24 @@
     <string name="press_back_again">Press Back again to exit</string>
 
     <string name="settings_title">HPCC TV settings</string>
-    <string name="url_label">Program PC address</string>
+    <string name="url_label">Program PC / Mac address</string>
     <string name="url_hint">e.g. 192.168.1.50</string>
-    <string name="url_help">Type only the program PC\'s IP address and the rest is filled in (rtsp://IP:8554/program). A full address also works.</string>
+    <string name="url_help">Needed for RTSP: type only the IP and the rest is filled in (rtsp://IP:8554/program). For NDI it is optional: it helps find the Mac if this TV is on a different network (VLAN).</string>
     <string name="start_on_boot">Open automatically when the TV starts</string>
     <string name="reopen_on_wake">Open automatically when the TV is switched on from standby</string>
     <string name="save">Save and play</string>
     <string name="cancel">Cancel</string>
+    <string name="mode_label">Receive the program via</string>
+    <string name="mode_ndi">NDI</string>
+    <string name="mode_rtsp">RTSP (backup)</string>
+    <string name="ndi_source_label">NDI source name</string>
+    <string name="ndi_source_hint">ATEM Program</string>
+    <string name="ndi_source_help">The first NDI source whose name contains this is played. Playback Player sends the ATEM program as \"MAC-NAME (ATEM Program)\".</string>
+    <string name="status_ndi_looking">Looking for the NDI source \"%1$s\"…</string>
+    <string name="status_ndi_waiting">Waiting for the NDI source \"%1$s\"…\nNDI sources found on the network: %2$s</string>
+    <string name="ndi_unavailable">NDI could not start on this TV.\nOpen settings (OK) and choose RTSP (backup).</string>
     <string name="error_empty_url">Enter the program PC\'s IP address</string>
-    <string name="info_text">Playing via: %4$s\nThis TV\'s IP address: %1$s\nApp version: %2$s\nAuto-open permission: %3$s\n\nLast RTSP error: %5$s</string>
+    <string name="info_text">Playing via: %4$s\nThis TV\'s IP address: %1$s\nApp version: %2$s\nNDI version: %6$s\nAuto-open permission: %3$s\n\nLast RTSP error: %5$s\n\nNDI® is a registered trademark of Vizrt NDI AB. ndi.video</string>
     <string name="not_yet">not played yet</string>
     <string name="none">none</string>
     <string name="perm_granted">granted</string>

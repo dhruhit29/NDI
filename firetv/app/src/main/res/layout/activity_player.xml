@@ -15,6 +15,14 @@
         app:surface_type="surface_view"
         app:use_controller="false" />
 
+    <!-- NDI pictures are drawn straight into this surface (see ndi_receiver.cpp). -->
+    <SurfaceView
+        android:id="@+id/ndi_surface"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:focusable="false"
+        android:visibility="gone" />
+
     <TextView
         android:id="@+id/stats_text"
         android:layout_width="wrap_content"

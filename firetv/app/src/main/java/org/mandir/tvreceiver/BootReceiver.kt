@@ -8,7 +8,7 @@ import android.content.Intent
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val prefs = Prefs(context)
-        if (prefs.streamUrl.isBlank()) return
+        if (!prefs.isConfigured) return
         KeepAliveService.sync(context)
         when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED,

@@ -6,9 +6,13 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.net.TrafficStats
+import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
+import android.view.SurfaceHolder
+import android.view.SurfaceView
 import android.view.View
 import android.view.WindowManager
 import android.widget.TextView
@@ -30,7 +34,8 @@ import androidx.media3.ui.PlayerView
 /**
  * Full-screen, no-menu player for the program feed.
  *
- * - Plays the configured stream (normally rtsp://<program-pc>:8554/program).
+ * - NDI (default): plays the NDI source "ATEM Program" sent by Playback Player.
+ * - RTSP (backup): plays the configured stream (rtsp://<program-pc>:8554/program).
  * - Reconnects forever if the stream drops or the program PC restarts.
  * - Restarts the stream if it freezes or falls more than a few seconds behind live.
  * - OK / Menu on the remote opens settings. Back must be pressed twice to exit.
@@ -43,6 +48,12 @@ class PlayerActivity : Activity() {
     private lateinit var statusPanel: View
     private lateinit var statusText: TextView
     private lateinit var statsText: TextView
+    private lateinit var ndiSurface: SurfaceView
+    private var ndiActive = false
+    private var ndiStarted = false
+    private var lastRxBytes = -1L
+    private var lastRxAt = 0L
+    private var rxMbps = 0.0
     private var statsVisible = false
     private val handler = Handler(Looper.getMainLooper())
 
@@ -76,6 +87,8 @@ class PlayerActivity : Activity() {
         statusPanel = findViewById(R.id.status_panel)
         statusText = findViewById(R.id.status_text)
         statsText = findViewById(R.id.stats_text)
+        ndiSurface = findViewById(R.id.ndi_surface)
+        ndiSurface.holder.addCallback(ndiSurfaceCallback)
         applyUrlFromIntent(intent)
         val version = currentVersionCode()
         if (prefs.lastVersionCode != version) {
@@ -104,6 +117,10 @@ class PlayerActivity : Activity() {
         super.onStart()
         hideSystemUi()
         KeepAliveService.sync(this)
+        if (prefs.useNdi) {
+            startNdi()
+            return
+        }
         if (prefs.streamUrl.isBlank()) {
             showStatus(getString(R.string.status_no_url))
             if (!openedSettingsForMissingUrl) {
@@ -120,6 +137,93 @@ class PlayerActivity : Activity() {
         super.onStop()
         handler.removeCallbacksAndMessages(null)
         releasePlayer()
+        stopNdi()
+    }
+
+    // ---------------------------------------------------------------- NDI
+
+    private fun startNdi() {
+        handler.removeCallbacksAndMessages(null)
+        releasePlayer()
+        playerView.visibility = View.GONE
+        ndiActive = true
+        if (!NdiReceiver.init(this)) {
+            showStatus(getString(R.string.ndi_unavailable))
+            return
+        }
+        showStatus(getString(R.string.status_ndi_looking, prefs.ndiSource))
+        ndiSurface.visibility = View.VISIBLE
+        if (ndiSurface.holder.surface?.isValid == true) beginNdi(ndiSurface.holder)
+        lastRxBytes = -1L
+        handler.post(ndiMonitor)
+    }
+
+    private fun beginNdi(holder: SurfaceHolder) {
+        if (ndiStarted || !ndiActive) return
+        NdiReceiver.start(holder.surface, prefs.ndiSource, ndiExtraIps())
+        ndiStarted = true
+        Log.i(TAG, "NDI receiving '${prefs.ndiSource}' (NDI ${NdiReceiver.version()})")
+    }
+
+    private fun stopNdi() {
+        ndiActive = false
+        if (ndiStarted) NdiReceiver.stop()
+        ndiStarted = false
+    }
+
+    /** The program PC's IP, if one is set, so NDI can find it across subnets/VLANs. */
+    private fun ndiExtraIps(): String {
+        val url = prefs.streamUrl
+        if (url.isBlank()) return ""
+        return try {
+            Uri.parse(url).host ?: ""
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
+    private val ndiSurfaceCallback = object : SurfaceHolder.Callback {
+        override fun surfaceCreated(holder: SurfaceHolder) = beginNdi(holder)
+        override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
+        override fun surfaceDestroyed(holder: SurfaceHolder) {
+            if (ndiStarted) NdiReceiver.stop()
+            ndiStarted = false
+        }
+    }
+
+    private val ndiMonitor = object : Runnable {
+        override fun run() {
+            if (!ndiActive) return
+            val st = NdiReceiver.stats()
+            val lastFrame = st["lastframe_ms"]?.toLongOrNull() ?: -1L
+            if (lastFrame in 0..NDI_STALE_MS) {
+                hideStatus()
+                prefs.lastMode = "NDI"
+            } else {
+                showStatus(getString(R.string.status_ndi_waiting, prefs.ndiSource, st["sources"] ?: "0"))
+            }
+            measureNetwork()
+            if (statsVisible) updateNdiStats(st)
+            handler.postDelayed(this, NDI_MONITOR_MS)
+        }
+    }
+
+    private fun measureNetwork() {
+        val bytes = TrafficStats.getUidRxBytes(Process.myUid())
+        val now = SystemClock.elapsedRealtime()
+        if (bytes >= 0 && lastRxBytes >= 0 && now > lastRxAt) {
+            rxMbps = (bytes - lastRxBytes) * 8.0 / 1000.0 / (now - lastRxAt)
+        }
+        lastRxBytes = bytes
+        lastRxAt = now
+    }
+
+    private fun updateNdiStats(st: Map<String, String> = NdiReceiver.stats()) {
+        val size = "${st["width"] ?: "-"}x${st["height"] ?: "-"}"
+        statsText.text = "NDI  $size  source: ${st["srcfps"] ?: "-"} fps\n" +
+            "showing: ${st["fps"] ?: "-"} fps   dropped: ${st["dropped"] ?: "-"}\n" +
+            "network: ${"%.0f".format(rxMbps)} Mbit/s   sound: ${st["audio"] ?: "-"}\n" +
+            "source: ${st["source"]?.ifEmpty { "-" } ?: "-"}"
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -141,6 +245,9 @@ class PlayerActivity : Activity() {
     private fun startPlayback() {
         handler.removeCallbacksAndMessages(null)
         releasePlayer()
+        stopNdi()
+        ndiSurface.visibility = View.GONE
+        playerView.visibility = View.VISIBLE
 
         val configured = prefs.streamUrl
         val url = if (useHlsFallback) StreamUrl.hlsFallbackFor(configured) ?: configured else configured
@@ -462,7 +569,7 @@ class PlayerActivity : Activity() {
             KeyEvent.KEYCODE_INFO -> {
                 statsVisible = !statsVisible
                 statsText.visibility = if (statsVisible) View.VISIBLE else View.GONE
-                player?.let { updateStats(it) }
+                if (ndiActive) updateNdiStats() else player?.let { updateStats(it) }
                 return true
             }
             KeyEvent.KEYCODE_BACK -> {
@@ -520,5 +627,7 @@ class PlayerActivity : Activity() {
         private const val HLS_MIN_SPEED = 0.97f
         private const val HLS_MAX_SPEED = 1.08f
         private const val BACK_EXIT_WINDOW_MS = 2500L
+        private const val NDI_MONITOR_MS = 500L
+        private const val NDI_STALE_MS = 3000L
     }
 }

@@ -33,6 +33,29 @@ Start with 4K30. If any TV struggles, switch to 1080p30 (one setting in OBS).
 
 ---
 
+## NDI mode (default from app version 1.2.0)
+
+The app can receive **NDI straight from the Mac or PC**, with no relay and no
+streaming setup. This is now the default; RTSP stays in the app as a backup.
+
+1. On the Mac, Playback Player sends the program as the NDI source
+   **"MAC-NAME (ATEM Program)"**.
+2. On the TV, open settings (**OK**), choose **Receive the program via: NDI**.
+   The NDI source name is `ATEM Program` by default: the app plays the first
+   NDI source whose name contains it.
+3. If the TV is on a different network (VLAN) than the Mac, type the Mac's IP
+   in the address field too, so the TV can find it without mDNS.
+
+Press **Up** for stats: picture size, source fps, fps shown, dropped frames and
+network Mbit/s. Full NDI 1080p30 uses about 100–130 Mbit/s and is decoded on
+the TV's CPU. If a TV shows dropped frames or stutters (often because its
+Ethernet port is 100 Mbit/s), send a 720p NDI feed for the TVs, or switch that
+TV to **RTSP (backup)**.
+
+NDI® is a registered trademark of Vizrt NDI AB. ndi.video
+
+---
+
 ## What's in this repo
 
 | Folder | What it is |
@@ -156,11 +179,11 @@ screen after switching the TV on. Alternatively, grant the permission once from 
 ## Using the app
 
 - It opens full screen and plays the program feed. There are no menus on screen.
-- **OK** or **☰ Menu** on the remote opens settings: program PC address and
-  auto-start options. Typing only the IP (e.g. `192.168.1.50`) is enough.
+- **OK** or **☰ Menu** on the remote opens settings: NDI or RTSP (backup),
+  NDI source name, program PC address and auto-start options. Typing only the IP (e.g. `192.168.1.50`) is enough.
 - **Up** on the remote shows/hides stats (RTSP or HLS, resolution, buffer, speed).
 - **Back twice** exits.
-- The app first tries RTSP (port 8554, under 1 s delay). If that fails twice on a
+- In RTSP mode, the app first tries RTSP (port 8554, under 1 s delay). If that fails twice on a
   TV, it switches by itself to HLS (port 8888, about 1–2 s delay) and remembers
   that for next time. Both come from the same relay; nothing to set up.
 - If the feed stops (OBS stopped, PC restarted, cable unplugged), the screen says

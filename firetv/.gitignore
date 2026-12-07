@@ -4,3 +4,6 @@ local.properties
 .idea/
 *.iml
 .kotlin/
+# NDI SDK (downloaded at build time, see scripts/fetch-ndi-sdk.sh)
+app/ndi-sdk/
+app/src/main/jniLibs/
